@@ -1,82 +1,79 @@
 import json
+from dataclasses import dataclass
 from getpass import getpass
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from Crypto.Cipher import AES
-from registration import derive_encryption_key
-from contacts import add_contact
-from discovery import list_contacts
+import paths
+from registration import NONCE_LEN, SALT_LEN, TAG_LEN, derive_encryption_key
 
+HEADER_LEN = SALT_LEN + NONCE_LEN + TAG_LEN
 
 ph = PasswordHasher()
 
+class LoginError(Exception):
+    pass
 
+@dataclass(frozen=True)
+class Credentials:
+    email: str
+    cert_pem: bytes
+    private_key_pem: bytes
+    enc_key: bytes
 
 def login():
-    with open("data/user.json") as fp:
-                user_data = json.load(fp)
+    user_data = _load_user()
+    while True:
+        email = input("Enter Email Address: ").strip().lower()
+        password = getpass("Enter Password: ")
+        if _credentials_valid(user_data, email, password):
+            break
+        print("Email and Password Combination Invalid.")
+        print()
+    enc_key, private_key_pem = _unlock_private_key(password)
+    cert_pem = _read_file(paths.CERT_FILE, "certificate")
+    return Credentials(user_data["email"].lower(), cert_pem, private_key_pem, enc_key)
 
-    Valid = False
-    while(not Valid):
-        print("Enter Email Address: ")
-        enteredEmail = input().lower().strip()
-        print("Enter Password: ")
-        enteredPassword = getpass()
+def _read_file(path, description):
+    try:
+        with open(path, "rb") as fp:
+            return fp.read()
+    except OSError as e:
+        raise LoginError(f"Could not read {description}: {e.strerror or e}") from e
 
-        email_valid = True
-        password_valid = True
+def _load_user():
+    try:
+        user_data = json.loads(_read_file(paths.USER_FILE, "user data"))
+    except ValueError as e:
+        raise LoginError("User data file is damaged.") from e
+    required = ("email", "password_hash")
+    if not isinstance(user_data, dict) or not all(isinstance(user_data.get(k), str) for k in required):
+        raise LoginError("User data file is damaged.")
+    return user_data
 
-        if enteredEmail != user_data["email"].lower():
-            email_valid = False
+def _credentials_valid(user_data, email, password):
+    email_ok = email == user_data["email"].lower()
+    try:
+        ph.verify(user_data["password_hash"], password)
+        password_ok = True
+    except VerifyMismatchError:
+        password_ok = False
+    except (InvalidHashError, VerificationError) as e:
+        raise LoginError("Stored password hash is damaged.") from e
+    return email_ok and password_ok
 
-        try:
-            ph.verify(user_data["password_hash"], enteredPassword)
-        except VerifyMismatchError:
-            password_valid = False
-
-        if email_valid and password_valid:
-             Valid = True
-        else:
-             print("Email and Password Combination Invalid.")
-
-    with open("data/private.enc", "rb") as fp:
-        file = fp.read()  # file we wrote the user_data to in secure.py line 41
-
-    salt, nonce, tag, ciphertext = file[0:16], file[16:32], file[32:48], file[48:]  # each component is 16 bytes long in the file
-
-    enc_key = derive_encryption_key(enteredPassword, salt)
-    cipher = AES.new(enc_key, AES.MODE_GCM, nonce=nonce)
-    private_key = cipher.decrypt_and_verify(ciphertext, tag)  # rebuild enc_key in order to rebuild cipher and return it along with private key for use in menu() function
-
-    del enteredPassword
-    return enteredEmail, private_key, enc_key
-    
-
-
-
-def menu(user_email, private_key, enc_key):
-    print("Welcome to Secure Drop.")
-    while(True):
-        print("Type \"help\" For Commands.")
-        userInput = input().strip()
-
-        match userInput:
-            case "help":
-                print('\t"add"\t -> Add a new contact\n'
-                '\t"list"\t -> List all online contacts\n'
-                '\t"send"\t -> Transfer file to contact\n'
-                '\t"exit"\t -> Exit SecureDrop\n')
-            case "add":
-                print("adding")
-                add_contact(enc_key)
-            case "list":
-                print("listing")
-                list_contacts(user_email, enc_key)
-            case "send":
-                print("sending")
-                #MILESTONE 5 IMPLEMENTATION
-            case "exit":
-                print("Exiting SecureDrop.")
-                exit(0)
-            case _:
-                print("Unknown command. Type \"help\" for commands.")
+def _unlock_private_key(password):
+    blob = _read_file(paths.PRIVATE_KEY_FILE, "private key file")
+    if len(blob) <= HEADER_LEN:
+        raise LoginError("Private key file is damaged.")
+    salt = blob[:SALT_LEN]
+    nonce = blob[SALT_LEN:SALT_LEN + NONCE_LEN]
+    tag = blob[SALT_LEN + NONCE_LEN:HEADER_LEN]
+    ciphertext = blob[HEADER_LEN:]
+    enc_key = derive_encryption_key(password, salt)
+    try:
+        cipher = AES.new(enc_key, AES.MODE_GCM, nonce=nonce)
+        private_key_pem = cipher.decrypt_and_verify(ciphertext, tag)
+    except ValueError as e:
+        raise LoginError("Private key file is damaged or has been modified.") from e
+    return enc_key, private_key_pem
