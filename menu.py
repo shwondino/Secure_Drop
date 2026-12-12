@@ -15,7 +15,6 @@ HELP_TEXT = (
 SEND_USAGE = "Usage: send <email address> <file path>"
 CORRUPTED_MESSAGE = "Contact list is corrupted or has been tampered with."
 
-
 def run_menu(enc_key, listener):
     print("Welcome to SecureDrop.")
     print('Type "help" For Commands.')
@@ -34,7 +33,6 @@ def run_menu(enc_key, listener):
             break
     print("Exiting SecureDrop.")
 
-
 def _dispatch(command, line, enc_key, listener):
     if command == "help":
         print(HELP_TEXT)
@@ -47,10 +45,8 @@ def _dispatch(command, line, enc_key, listener):
     else:
         print('Unknown command. Type "help" for commands.')
 
-
 def _add(enc_key):
     add_contact(enc_key)
-
 
 def _list(enc_key, listener):
     try:
@@ -59,7 +55,6 @@ def _list(enc_key, listener):
         print(CORRUPTED_MESSAGE)
         return
     list_contacts(listener, contacts)
-
 
 def _send(line, enc_key, listener):
     parts = line.split(None, 2)
