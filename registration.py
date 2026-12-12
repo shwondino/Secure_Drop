@@ -67,5 +67,3 @@ def register_user():
 
             else:
                 print("Passwords do not Match. Try again.")
-
-
