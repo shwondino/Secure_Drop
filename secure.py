@@ -6,59 +6,79 @@
 # Bytes 48-end: Encrypted RSA private key
 # Argon2id parameters (time_cost=3, memory_cost=65536, parallelism=4, hash_len=32, Type.ID)
 
-from registration import register_user
-from login import login, menu
 import os
-import json
+import sys
+
+import paths
+from contacts import load_contacts
 from discovery import start_listener
-from ca import issue_cert
+from login import LoginError, login
+from menu import run_menu
+from registration import RegistrationError, register_user
+
+REGISTRATION_FILES = (paths.USER_FILE, paths.PRIVATE_KEY_FILE, paths.CERT_FILE)
 
 
+def main():
+    try:
+        return _run()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        print("Exiting SecureDrop.")
+        return 0
 
-if os.path.exists("data/user.json"):
-    print("User already registered.")
 
-else:
+def _run():
+    present = [os.path.exists(path) for path in REGISTRATION_FILES]
+    if not any(present):
+        return _register()
+    if not all(present):
+        print("Error: registration data is incomplete. Remove the data directory and register again.")
+        return 1
+
+    try:
+        credentials = login()
+    except LoginError as e:
+        print(f"Error: {e}")
+        return 1
+
+    try:
+        listener = start_listener(credentials.cert_pem, credentials.private_key_pem,
+                                  _contact_checker(credentials.enc_key))
+    except OSError as e:
+        print(f"Error: could not start the network listener: {e}")
+        return 1
+
+    try:
+        run_menu(credentials.enc_key, listener)
+    finally:
+        listener.close()
+    return 0
+
+
+def _register():
     print("No users are registered with this client.")
-
     while True:
-        print("Do you want to register a new user (y/n)?")
-        choice = input().strip().lower()
-        if choice == 'n':
-            print("Registration cancelled.")
-            exit()
-
-        elif choice == 'y':
-            name, email, password_hash, public_key, encrypted_private_key, nonce, tag, salt = register_user()
-
-            user_data = {
-                "name": name,
-                "email": email,
-                "password_hash": password_hash,
-                "public_key": public_key.decode("utf-8")
-            }
-
-            cert_pem = issue_cert(email.lower(), public_key)
-            with open("data/user_cert.pem", "wb") as f:
-                f.write(cert_pem)
-
-            os.makedirs("data", exist_ok=True)
-            os.chmod("data", 0o700)
-            
-            with open("data/private.enc", "wb") as file:
-                file.write(salt + nonce + tag + encrypted_private_key)
-
-            os.chmod("data/private.enc", 0o600)
-
-            with open("data/user.json", "w") as file:
-                json.dump(user_data, file, indent=4)
-                os.chmod("data/user.json", 0o600)
-
-            print("Registration successful!")
+        choice = input("Do you want to register a new user (y/n)? ").strip().lower()
+        if choice == "y":
             break
-        else:
-            print("Invalid choice. Please enter y or n.")
+        if choice == "n":
+            print("Exiting SecureDrop.")
+            return 0
+        print("Invalid choice. Please enter y or n.")
 
-user_email, private_key, enc_key = login()
-start_listener(user_email, enc_key)
-menu(user_email, private_key, enc_key)
+    try:
+        register_user()
+    except RegistrationError as e:
+        print(f"Error: {e}")
+        return 1
+    print("Exiting SecureDrop.")
+    return 0
+
+
+def _contact_checker(enc_key):
+    return lambda email: email in load_contacts(enc_key)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
