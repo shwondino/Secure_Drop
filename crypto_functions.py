@@ -16,10 +16,8 @@ MAX_FRAME = 16 * 1024 * 1024
 EPHEMERAL_LEN = 32
 ROLES = ("initiator", "responder")
 
-
 class HandshakeError(Exception):
     pass
-
 
 def verify_cert(cert_pem, ca_cert_path=CA_CERT_PATH):
     with open(ca_cert_path, "rb") as f:
@@ -45,14 +43,11 @@ def verify_cert(cert_pem, ca_cert_path=CA_CERT_PATH):
 
     return emails[0].value.lower(), public_key
 
-
 _PSS = padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.MAX_LENGTH)
-
 
 def sign(private_key_pem, data):
     key = serialization.load_pem_private_key(private_key_pem, password=None)
     return key.sign(data, _PSS, hashes.SHA256())
-
 
 def verify_signature(public_key, signature, data):
     try:
@@ -61,7 +56,6 @@ def verify_signature(public_key, signature, data):
     except InvalidSignature:
         return False
 
-
 def handshake_transcript(eph_initiator, eph_responder, role):
     if role not in ROLES:
         raise ValueError(f"role must be one of {ROLES}")
@@ -69,13 +63,11 @@ def handshake_transcript(eph_initiator, eph_responder, role):
         raise HandshakeError("Bad ephemeral key length")
     return eph_initiator + eph_responder + role.encode("ascii")
 
-
 def generate_ephemeral():
     priv = x25519.X25519PrivateKey.generate()
     pub = priv.public_key().public_bytes(serialization.Encoding.Raw,
                                          serialization.PublicFormat.Raw)
     return priv, pub
-
 
 def derive_session_keys(my_priv, peer_pub_bytes, eph_initiator, eph_responder):
     try:
@@ -89,19 +81,15 @@ def derive_session_keys(my_priv, peer_pub_bytes, eph_initiator, eph_responder):
                info=b"SecureDrop session keys").derive(shared)
     return okm[:32], okm[32:]
 
-
 def encrypt(key, plaintext, aad=None):
     nonce = os.urandom(12)
     return nonce + AESGCM(key).encrypt(nonce, plaintext, aad)
 
-
 def decrypt(key, blob, aad=None):
     return AESGCM(key).decrypt(blob[:12], blob[12:], aad)
 
-
 def send_msg(sock, data):
     sock.sendall(len(data).to_bytes(4, "big") + data)
-
 
 def recv_msg(sock, max_len=MAX_FRAME, timeout=None):
     deadline = None if timeout is None else time.monotonic() + timeout
@@ -109,7 +97,6 @@ def recv_msg(sock, max_len=MAX_FRAME, timeout=None):
     if length > max_len:
         raise ConnectionError("Message too large")
     return _recv_exact(sock, length, deadline)
-
 
 def _recv_exact(sock, n, deadline=None):
     buf = bytearray()
