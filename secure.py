@@ -18,7 +18,6 @@ from registration import RegistrationError, register_user
 
 REGISTRATION_FILES = (paths.USER_FILE, paths.PRIVATE_KEY_FILE, paths.CERT_FILE)
 
-
 def main():
     try:
         return _run()
@@ -26,7 +25,6 @@ def main():
         print()
         print("Exiting SecureDrop.")
         return 0
-
 
 def _run():
     present = [os.path.exists(path) for path in REGISTRATION_FILES]
@@ -55,7 +53,6 @@ def _run():
         listener.close()
     return 0
 
-
 def _register():
     print("No users are registered with this client.")
     while True:
@@ -75,10 +72,8 @@ def _register():
     print("Exiting SecureDrop.")
     return 0
 
-
 def _contact_checker(enc_key):
     return lambda email: email in load_contacts(enc_key)
-
 
 if __name__ == "__main__":
     sys.exit(main())
