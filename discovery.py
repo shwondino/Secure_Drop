@@ -26,7 +26,6 @@ MAX_CONCURRENT_HANDSHAKES = 16
 TCP_BACKLOG = 16
 JOIN_TIMEOUT = 2.0
 
-
 class Listener:
     def __init__(self, cert_pem, private_key_pem, is_contact, on_session, udp_sock, tcp_sock):
         self.instance_id = os.urandom(ID_LEN)
@@ -47,7 +46,6 @@ class Listener:
         self.tcp_sock.close()
         for thread in self.threads:
             thread.join(JOIN_TIMEOUT)
-
 
 def start_listener(cert_pem, private_key_pem, is_contact, on_session=None):
     udp_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -74,10 +72,8 @@ def start_listener(cert_pem, private_key_pem, is_contact, on_session=None):
         listener.threads.append(thread)
     return listener
 
-
 def _socket_closed(listener, sock):
     return listener.stop_event.is_set() or sock.fileno() == -1
-
 
 def _udp_loop(listener):
     while not listener.stop_event.is_set():
@@ -102,7 +98,6 @@ def _udp_loop(listener):
         except OSError:
             continue
 
-
 def _tcp_loop(listener):
     while not listener.stop_event.is_set():
         try:
@@ -120,7 +115,6 @@ def _tcp_loop(listener):
         conn.settimeout(None)
         threading.Thread(target=_serve_connection, args=(listener, conn), daemon=True).start()
 
-
 def _serve_connection(listener, conn):
     try:
         session = run_responder(conn, listener.cert_pem, listener.private_key_pem, listener.is_contact)
@@ -132,7 +126,6 @@ def _serve_connection(listener, conn):
         conn.close()
         listener.slots.release()
 
-
 def _parse_here(data, instance_id):
     if len(data) != HERE_LEN or not data.startswith(HERE_MARKER):
         return None
@@ -141,7 +134,6 @@ def _parse_here(data, instance_id):
         return None
     port = int.from_bytes(data[-PORT_LEN:], "big")
     return port or None
-
 
 def _broadcast_and_collect(instance_id):
     target = os.environ.get(BROADCAST_ENV, DEFAULT_BROADCAST)
@@ -168,11 +160,9 @@ def _broadcast_and_collect(instance_id):
                 candidates.append(candidate)
     return candidates
 
-
 def _probe(listener, address):
     with socket.create_connection(address, timeout=handshake.HANDSHAKE_TIMEOUT) as conn:
         return run_initiator(conn, listener.cert_pem, listener.private_key_pem, listener.is_contact)
-
 
 def find_online_contacts(listener):
     candidates = _broadcast_and_collect(listener.instance_id)
@@ -187,7 +177,6 @@ def find_online_contacts(listener):
             continue
         online.setdefault(session.peer_email, address)
     return online
-
 
 def list_contacts(listener, contacts):
     if not contacts:
