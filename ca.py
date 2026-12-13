@@ -4,10 +4,12 @@ from cryptography import x509
 from cryptography.x509.oid import NameOID
 from cryptography.hazmat.primitives import hashes, serialization
 
+import paths
+
 def issue_cert(email, public_key_pem):
-    with open("ca/ca_key.pem", "rb") as f:
+    with open(paths.CA_KEY_FILE, "rb") as f:
         ca_key = serialization.load_pem_private_key(f.read(), password=None)
-    with open("ca/ca_cert.pem", "rb") as f:
+    with open(paths.CA_CERT_FILE, "rb") as f:
         ca_cert = x509.load_pem_x509_certificate(f.read())
 
     now = datetime.datetime.now(datetime.timezone.utc)
