@@ -3,10 +3,8 @@ import os
 from Crypto.Cipher import AES
 from Crypto.Random import get_random_bytes
 from validation import is_valid_email
-
 from paths import CONTACTS_FILE
 AAD = b"SecureDropContacts"
-
 class ContactsTamperedError(Exception):
     "The contacts file failed and may have been tampered with, corrupted, or has a wrong key."
 
@@ -24,7 +22,6 @@ def load_contacts(enc_key):
     except (ValueError, KeyError) as e:
         raise ContactsTamperedError("Contact list failed integrity check") from e
     
-
 def save_contacts(contacts, enc_key):
     nonce = get_random_bytes(16)
     cipher = AES.new(enc_key, AES.MODE_GCM, nonce = nonce)
@@ -36,7 +33,6 @@ def save_contacts(contacts, enc_key):
     with os.fdopen(fd, "wb") as fp:
         fp.write(nonce + tag + ciphertext)
     os.replace(tmp, CONTACTS_FILE)
-
 
 def add_contact(enc_key):
     try:
