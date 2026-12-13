@@ -2,7 +2,6 @@ import datetime
 import hashlib
 import os
 import time
-
 from cryptography import x509
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
@@ -11,7 +10,9 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.x509.oid import NameOID
 
-CA_CERT_PATH = "ca/ca_cert.pem"
+import paths
+
+CA_CERT_PATH = paths.CA_CERT_FILE
 MAX_FRAME = 16 * 1024 * 1024
 EPHEMERAL_LEN = 32
 ROLES = ("initiator", "responder")
