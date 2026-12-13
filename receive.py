@@ -3,9 +3,7 @@ import hmac
 import os
 import secrets
 import shutil
-
 from cryptography.exceptions import InvalidTag
-
 from contacts import ContactsTamperedError, load_contacts
 from crypto_functions import decrypt, encrypt, recv_msg, send_msg
 from transfer_protocol import (
@@ -17,8 +15,8 @@ from transfer_protocol import (
 HEADER_TIMEOUT = 10.0
 CHUNK_TIMEOUT = 30.0
 SEND_TIMEOUT = 30.0
-ACCEPT_PROMPT_TIMEOUT = 45.0     # these two must add up to less than ACCEPT_TIMEOUT
-DIRECTORY_PROMPT_TIMEOUT = 45.0  # in transfer_protocol.py (the sender's wait)
+ACCEPT_PROMPT_TIMEOUT = 45.0
+DIRECTORY_PROMPT_TIMEOUT = 45.0
 MAX_FILE_SIZE = 4 * 1024 ** 3
 FREE_SPACE_MARGIN = 1024 ** 2
 
@@ -26,7 +24,6 @@ O_BINARY = getattr(os, "O_BINARY", 0)
 BAD_NAME_CHARS = set('<>:"|?*')
 RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL",
                   *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
-
 
 def make_receiver(enc_key, broker):
     """Returns the on_session(session, conn) callback for start_listener."""
@@ -37,7 +34,6 @@ def make_receiver(enc_key, broker):
             broker.notify(f"Unexpected error while receiving a file: {e}")
     return on_session
 
-
 def _handle(session, conn, enc_key, broker):
     try:
         plain = decrypt(session.recv_key,
@@ -45,8 +41,7 @@ def _handle(session, conn, enc_key, broker):
                         HEADER_AAD)
         seq, size, raw_name = _parse_header(plain)
     except (OSError, InvalidTag, ValueError, TransferError):
-        return  # a list probe that just closed, a stalled peer, or garbage
-
+        return
     peer = session.peer_email
     try:
         contacts = load_contacts(enc_key)
@@ -97,7 +92,6 @@ def _handle(session, conn, enc_key, broker):
     _reply(conn, session.send_key, ACK_AAD, ACK_OK)
     broker.notify(f"Received '{name}' from {label}. Saved to {path}")
 
-
 def _receive_file(session, conn, directory, name, size, seq):
     part = os.path.join(directory, f".securedrop-{secrets.token_hex(8)}.part")
     fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL | O_BINARY, 0o600)
@@ -133,14 +127,11 @@ def _receive_file(session, conn, directory, name, size, seq):
         if part is not None:
             _remove(part)
 
-
 def _recv_decrypt(conn, session, max_len, seq):
     blob = recv_msg(conn, max_len=max_len, timeout=CHUNK_TIMEOUT)
     return decrypt(session.recv_key, blob, seq.to_bytes(SEQ_LEN, "big"))
 
-
 def _reserve(directory, name):
-    """Atomically claim a file name, adding (1), (2)... instead of overwriting anything."""
     stem, ext = os.path.splitext(name)
     for i in range(1000):
         candidate = name if i == 0 else f"{stem} ({i}){ext}"
@@ -152,7 +143,6 @@ def _reserve(directory, name):
         os.close(fd)
         return path
     raise TransferError("could not find a free file name")
-
 
 def _parse_header(data):
     fixed = SEQ_LEN + SIZE_LEN + NAME_LEN_BYTES
@@ -168,7 +158,6 @@ def _parse_header(data):
 
 
 def _clean_name(raw):
-    """Reduce a peer-supplied name to a safe single file name, or raise TransferError."""
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
@@ -188,7 +177,6 @@ def _clean_name(raw):
         raise TransferError("file name is too long")
     return name
 
-
 def _ask_directory(broker):
     default = _default_directory()
     chosen = []
@@ -205,15 +193,12 @@ def _ask_directory(broker):
     answer = broker.ask(f"Save to directory [{default}]: ", DIRECTORY_PROMPT_TIMEOUT, validate)
     return chosen[-1] if answer is not None and chosen else None
 
-
 def _default_directory():
     downloads = os.path.join(os.path.expanduser("~"), "Downloads")
     return downloads if os.path.isdir(downloads) else os.path.expanduser("~")
 
-
 def _validate_yes_no(answer):
     return None if answer.lower() in ("y", "n") else "Please enter y or n."
-
 
 def _reply(conn, key, aad, payload):
     try:
@@ -222,19 +207,16 @@ def _reply(conn, key, aad, payload):
     except OSError:
         pass
 
-
 def _remove(path):
     try:
         os.remove(path)
     except OSError:
         pass
 
-
 def _describe(error):
     if isinstance(error, (InvalidTag, ValueError)):
         return "a message failed authentication (modified, replayed, or out of order)."
     return f"{error}." if str(error) else f"{type(error).__name__}."
-
 
 def _human(n):
     size = float(n)
