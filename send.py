@@ -1,9 +1,7 @@
 import hashlib
 import os
 import socket
-
 from cryptography.exceptions import InvalidTag
-
 from contacts import ContactsTamperedError
 from crypto_functions import HandshakeError, decrypt, encrypt, recv_msg, send_msg
 from discovery import find_online_contacts
@@ -17,24 +15,20 @@ from transfer_protocol import (
 SEND_TIMEOUT = 30.0
 ACK_TIMEOUT = 60.0
 
-
 def send_file(listener, target_email, path):
     name = os.path.basename(path).encode("utf-8")
     if not name or len(name) > MAX_NAME_BYTES:
         print("File name is empty or too long.")
         return False
-
     try:
         online = find_online_contacts(listener)
     except (ContactsTamperedError, OSError) as e:
         print(f"Could not look for contacts: {e}")
         return False
-
     address = online.get(target_email)
     if address is None:
         print(f"{target_email} is not online.")
         return False
-
     try:
         with socket.create_connection(address, timeout=HANDSHAKE_TIMEOUT) as conn:
             session = run_initiator(conn, listener.cert_pem, listener.private_key_pem,
@@ -49,11 +43,9 @@ def send_file(listener, target_email, path):
     except (HandshakeError, TransferError, ContactsTamperedError, InvalidTag, OSError) as e:
         print(f"Transfer failed: {e}")
         return False
-
     print("File has been successfully transferred.")
     return True
-
-
+    
 def _transfer(conn, session, path, name):
     size = os.path.getsize(path)
     seq = int.from_bytes(os.urandom(SEQ_LEN), "big")
@@ -88,15 +80,12 @@ def _transfer(conn, session, path, name):
 
     if sent != size:
         raise TransferError("File changed while sending")
-
     send_msg(conn, encrypt(session.send_key, digest.digest(), _seq_aad(seq)))
-
     reply = decrypt(session.recv_key,
                     recv_msg(conn, max_len=SMALL_FRAME, timeout=ACK_TIMEOUT),
                     ACK_AAD)
     if reply != ACK_OK:
         raise TransferError("Receiver reported that the file did not match")
-
 
 def _seq_aad(seq):
     return seq.to_bytes(SEQ_LEN, "big")
