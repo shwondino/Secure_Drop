@@ -1,8 +1,9 @@
 import json
 import os
 from Crypto.Cipher import AES
+from Crypto.Random import get_random_bytes
 
-CONTACTS_FILE = "data/contacts.enc"
+from paths import CONTACTS_FILE
 AAD = b"SecureDropContacts"
 
 class ContactsTamperedError(Exception):
@@ -24,13 +25,14 @@ def load_contacts(enc_key):
     
 
 def save_contacts(contacts, enc_key):
-    cipher = AES.new(enc_key, AES.MODE_GCM, nonce=nonce)
+    nonce = get_random_bytes(16)
+    cipher = AES.new(enc_key, AES.MODE_GCM, nonce = nonce)
     cipher.update(AAD)
     ciphertext, tag = cipher.encrypt_and_digest(json.dumps(contacts).encode("utf-8"))
 
     tmp = CONTACTS_FILE + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fs, "wb") as fp:
+    with os.fdopen(fd, "wb") as fp:
         fp.write(nonce + tag + ciphertext)
     os.replace(tmp, CONTACTS_FILE)
 
@@ -57,4 +59,3 @@ def add_contact(enc_key):
     contacts[email] = name
     save_contacts(contacts, enc_key)
     print("Contact Added.")
-    
