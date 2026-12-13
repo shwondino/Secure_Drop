@@ -1,18 +1,11 @@
 import threading
 import time
 
-
 class _Slot:
     def __init__(self):
         self.answer = None
 
-
 class PromptBroker:
-    """Lets a background thread ask the user a question without fighting the menu for stdin.
-
-    The menu reads its commands with read_line(). While the menu is waiting at its prompt,
-    a pending question takes the next line the user types instead of the menu.
-    """
 
     def __init__(self):
         self._cv = threading.Condition()
@@ -23,7 +16,6 @@ class PromptBroker:
         self._closed = False
 
     def read_line(self, prompt):
-        """Used by the menu in place of input(). Returns None if the line answered a question."""
         with self._cv:
             self._prompt = prompt
             self._idle = True
@@ -43,10 +35,6 @@ class PromptBroker:
         return line
 
     def ask(self, question, timeout, validate=None):
-        """Ask one question. Returns the stripped answer, or None on timeout or shutdown.
-
-        validate(answer) returns an error message to ask again, or None if the answer is fine.
-        """
         deadline = time.monotonic() + timeout
         if not self._asking.acquire(timeout=max(0.0, timeout)):
             return None
@@ -82,7 +70,6 @@ class PromptBroker:
             self._asking.release()
 
     def notify(self, message):
-        """Print a message from a background thread and redraw the menu prompt."""
         with self._cv:
             print("\n" + message, flush=True)
             if self._idle:
