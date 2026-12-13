@@ -15,13 +15,16 @@ HELP_TEXT = (
 SEND_USAGE = "Usage: send <email address> <file path>"
 CORRUPTED_MESSAGE = "Contact list is corrupted or has been tampered with."
 
-def run_menu(enc_key, listener):
+def run_menu(enc_key, listener, broker):
     print("Welcome to SecureDrop.")
     print('Type "help" For Commands.')
     print()
     while True:
         try:
-            line = input(PROMPT).strip()
+            line = broker.read_line(PROMPT)
+            if line is None:
+                continue  # that line answered a pending question
+            line = line.strip()
             if not line:
                 continue
             command = line.split(None, 1)[0].lower()

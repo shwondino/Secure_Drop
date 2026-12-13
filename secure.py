@@ -14,6 +14,8 @@ from contacts import load_contacts
 from discovery import start_listener
 from login import LoginError, login
 from menu import run_menu
+from prompts import PromptBroker
+from receive import make_receiver
 from registration import RegistrationError, register_user
 
 REGISTRATION_FILES = (paths.USER_FILE, paths.PRIVATE_KEY_FILE, paths.CERT_FILE)
@@ -40,16 +42,19 @@ def _run():
         print(f"Error: {e}")
         return 1
 
+    broker = PromptBroker()
     try:
         listener = start_listener(credentials.cert_pem, credentials.private_key_pem,
-                                  _contact_checker(credentials.enc_key))
+                                  _contact_checker(credentials.enc_key),
+                                  on_session=make_receiver(credentials.enc_key, broker))
     except OSError as e:
         print(f"Error: could not start the network listener: {e}")
         return 1
 
     try:
-        run_menu(credentials.enc_key, listener)
+        run_menu(credentials.enc_key, listener, broker)
     finally:
+        broker.close()
         listener.close()
     return 0
 

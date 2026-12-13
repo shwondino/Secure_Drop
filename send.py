@@ -8,23 +8,14 @@ from contacts import ContactsTamperedError
 from crypto_functions import HandshakeError, decrypt, encrypt, recv_msg, send_msg
 from discovery import find_online_contacts
 from handshake import HANDSHAKE_TIMEOUT, run_initiator
+from transfer_protocol import (
+    ACCEPT, ACCEPT_AAD, ACCEPT_TIMEOUT, ACK_AAD, ACK_OK, CHUNK_SIZE, HEADER_AAD,
+    MAX_NAME_BYTES, NAME_LEN_BYTES, SEQ_LEN, SEQ_MOD, SIZE_LEN, SMALL_FRAME,
+    TransferDeclined, TransferError,
+)
 
-CHUNK_SIZE = 64 * 1024
-SEQ_LEN = 8
-SEQ_MOD = 1 << (8 * SEQ_LEN)
-SIZE_LEN = 8
-NAME_LEN_BYTES = 2
-MAX_NAME_BYTES = 255
-HEADER_AAD = b"SDFILE-HEADER"
-ACK_AAD = b"SDFILE-ACK"
-ACK_OK = b"\x01"
-ACK_MAX_MSG = 64
 SEND_TIMEOUT = 30.0
 ACK_TIMEOUT = 60.0
-
-
-class TransferError(Exception):
-    pass
 
 
 def send_file(listener, target_email, path):
@@ -52,6 +43,9 @@ def send_file(listener, target_email, path):
                 raise HandshakeError("Connected to a different contact than requested")
             conn.settimeout(SEND_TIMEOUT)
             _transfer(conn, session, path, name)
+    except TransferDeclined:
+        print("Contact has declined the transfer request.")
+        return False
     except (HandshakeError, TransferError, ContactsTamperedError, InvalidTag, OSError) as e:
         print(f"Transfer failed: {e}")
         return False
@@ -69,6 +63,14 @@ def _transfer(conn, session, path, name):
               + len(name).to_bytes(NAME_LEN_BYTES, "big")
               + name)
     send_msg(conn, encrypt(session.send_key, header, HEADER_AAD))
+
+    answer = decrypt(session.recv_key,
+                     recv_msg(conn, max_len=SMALL_FRAME, timeout=ACCEPT_TIMEOUT),
+                     ACCEPT_AAD)
+    if answer != ACCEPT:
+        raise TransferDeclined()
+    print("Contact has accepted the transfer request.")
+    conn.settimeout(SEND_TIMEOUT)
 
     digest = hashlib.sha256()
     sent = 0
@@ -90,7 +92,7 @@ def _transfer(conn, session, path, name):
     send_msg(conn, encrypt(session.send_key, digest.digest(), _seq_aad(seq)))
 
     reply = decrypt(session.recv_key,
-                    recv_msg(conn, max_len=ACK_MAX_MSG, timeout=ACK_TIMEOUT),
+                    recv_msg(conn, max_len=SMALL_FRAME, timeout=ACK_TIMEOUT),
                     ACK_AAD)
     if reply != ACK_OK:
         raise TransferError("Receiver reported that the file did not match")
