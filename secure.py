@@ -8,7 +8,6 @@
 
 import os
 import sys
-
 import paths
 from contacts import load_contacts
 from discovery import start_listener
@@ -35,13 +34,11 @@ def _run():
     if not all(present):
         print("Error: registration data is incomplete. Remove the data directory and register again.")
         return 1
-
     try:
         credentials = login()
     except LoginError as e:
         print(f"Error: {e}")
         return 1
-
     broker = PromptBroker()
     try:
         listener = start_listener(credentials.cert_pem, credentials.private_key_pem,
@@ -50,7 +47,6 @@ def _run():
     except OSError as e:
         print(f"Error: could not start the network listener: {e}")
         return 1
-
     try:
         run_menu(credentials.enc_key, listener, broker)
     finally:
