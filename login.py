@@ -1,9 +1,11 @@
 import json
 from dataclasses import dataclass
 from getpass import getpass
+
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from Crypto.Cipher import AES
+
 import paths
 from registration import NONCE_LEN, SALT_LEN, TAG_LEN, derive_encryption_key
 
@@ -30,6 +32,7 @@ def login():
             break
         print("Email and Password Combination Invalid.")
         print()
+
     enc_key, private_key_pem = _unlock_private_key(password)
     cert_pem = _read_file(paths.CERT_FILE, "certificate")
     return Credentials(user_data["email"].lower(), cert_pem, private_key_pem, enc_key)
@@ -70,6 +73,7 @@ def _unlock_private_key(password):
     nonce = blob[SALT_LEN:SALT_LEN + NONCE_LEN]
     tag = blob[SALT_LEN + NONCE_LEN:HEADER_LEN]
     ciphertext = blob[HEADER_LEN:]
+
     enc_key = derive_encryption_key(password, salt)
     try:
         cipher = AES.new(enc_key, AES.MODE_GCM, nonce=nonce)
