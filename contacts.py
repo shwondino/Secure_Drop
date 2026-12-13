@@ -2,6 +2,7 @@ import json
 import os
 from Crypto.Cipher import AES
 from Crypto.Random import get_random_bytes
+from validation import is_valid_email
 
 from paths import CONTACTS_FILE
 AAD = b"SecureDropContacts"
@@ -51,7 +52,7 @@ def add_contact(enc_key):
 
     while True:
         email = input("Enter Email Address: ").strip().lower()
-        if "@" in email and "." in email.split("@")[-1]:
+        if is_valid_email(email):
             break
         print("Invalid email address.")
 
